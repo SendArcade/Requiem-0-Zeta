@@ -18,7 +18,7 @@ A null oracle with HTTP 200 is an empty mark, not a healthy fake price.
 
 ## X feed
 
-`GET /api/x/feed` is implemented on the RIPBEYS Express server (`apps/ripbeys/server/xfeed.mjs`). Production does not run that server. Next has no `/api/x/feed` route, so the landing strip gets 404. The handler scrapes a public timeline and optional `X_BEARER_TOKEN` through Redis. It was not copied into the web process in this pass, because that would put a third-party scrape on the same process as Oracle reads.
+`GET /api/x/feed` is served by the Next web app (`apps/web/src/app/api/x/feed/route.ts`), a port of the RIPBEYS Express handler (`apps/ripbeys/server/xfeed.mjs`). It discovers recent post IDs from the public profile, hydrates them via FixTweet (or the official X API with optional `X_BEARER_TOKEN`), and caches for 3 minutes in process memory. The route is dynamic and never stored; upstream failures return an empty payload rather than a partial scrape.
 
 ## Database
 

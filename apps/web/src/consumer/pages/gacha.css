@@ -175,3 +175,24 @@
     grid-template-columns: 1fr;
   }
 }
+
+.gacha-wallet .gacha-rip {
+  border-color: var(--sticker);
+}
+
+.gacha-wallet .gacha-rip:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.gacha-model .gacha-pulled {
+  padding-top: 6px;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.gacha-model .gacha-history {
+  padding-top: 4px;
+  color: var(--mute);
+  font-size: 12px;
+}

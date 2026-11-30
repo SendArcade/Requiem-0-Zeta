@@ -1,29 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { MarketingNav } from '../components/MarketingNav'
 import { ModelViewer } from '../components/ModelViewer'
 import { listingById } from '../lib/assets'
 import { modelPathForListing, posterForListing } from '../lib/visualAssets'
+import { GACHA_PACKS, GACHA_PRIZES, type GachaPackId, type GachaRipResponse } from '../../lib/gacha-packs'
 import './gacha.css'
-
-const PACKS = [
-  { id: 'oracle', name: 'Oracle Pack', listingId: 'bx-229' },
-  { id: 'shinobi', name: 'Shinobi Pack', listingId: 'bx-225' },
-] as const
-
-const PRIZES = [
-  { productId: 'prod-x-ux-05-complete-loose', listingId: 'bx-225' },
-  { productId: 'prod-x-ux-01-complete-loose', listingId: 'bx-229' },
-  { productId: 'prod-x-ux-11-complete-loose', listingId: 'bx-217' },
-  { productId: 'prod-x-ux-06-complete-loose', listingId: 'bx-249' },
-  { productId: 'prod-x-ux-09-complete-loose', listingId: 'bx-254' },
-  { productId: 'prod-x-bx-31-complete-loose', listingId: 'bx-226' },
-  { productId: 'prod-x-bx-34-complete-loose', listingId: 'bx-004' },
-  { productId: 'prod-x-cx-02-complete-loose', listingId: 'bx-009' },
-  { productId: 'prod-x-cx-03-complete-loose', listingId: 'bx-010' },
-  { productId: 'prod-x-bx-15-complete-loose', listingId: 'bx-210' },
-  { productId: 'prod-x-bx-05-complete-loose', listingId: 'bx-205' },
-  { productId: 'prod-x-bx-13-complete-loose', listingId: 'bx-022' },
-] as const
 
 type Mark = { value: number | null; currency: string | null; nComps: number }
 
@@ -50,11 +31,16 @@ function yen(mark: Mark | undefined) {
 }
 
 export function GachaPage() {
-  const [packId, setPackId] = useState<(typeof PACKS)[number]['id']>('oracle')
+  const [packId, setPackId] = useState<GachaPackId>('oracle')
   const [activeId, setActiveId] = useState<string>('bx-229')
   const [marks, setMarks] = useState<Record<string, Mark>>({})
   const [wallet, setWallet] = useState<string | null>(null)
   const [walletNote, setWalletNote] = useState<string | null>(null)
+  const [ripping, setRipping] = useState(false)
+  const [ripNote, setRipNote] = useState<string | null>(null)
+  const [pulled, setPulled] = useState<GachaRipResponse | null>(null)
+  const [history, setHistory] = useState<GachaRipResponse[]>([])
+  const spinningTimer = useRef<number | null>(null)
 
   useEffect(() => {
     const provider = phantomProvider()
@@ -62,11 +48,17 @@ export function GachaPage() {
   }, [])
 
   useEffect(() => {
+    return () => {
+      if (spinningTimer.current) window.clearTimeout(spinningTimer.current)
+    }
+  }, [])
+
+  useEffect(() => {
     let cancelled = false
     void (async () => {
       const next: Record<string, Mark> = {}
       await Promise.all(
-        PRIZES.map(async (prize) => {
+        GACHA_PRIZES.map(async (prize) => {
           try {
             const response = await fetch(`/api/product/${encodeURIComponent(prize.productId)}`, {
               headers: { Accept: 'application/json' },
@@ -131,6 +123,32 @@ export function GachaPage() {
     setWalletNote(null)
   }
 
+  async function ripPack() {
+    if (ripping) return
+    setRipping(true)
+    setRipNote(null)
+    try {
+      const response = await fetch('/api/gacha/rip', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ packId }),
+      })
+      if (!response.ok) throw new Error('rip')
+      const data = (await response.json()) as GachaRipResponse
+      const pack = GACHA_PACKS.find((p) => p.id === packId)
+      if (pack) setActiveId(pack.listingId)
+      spinningTimer.current = window.setTimeout(() => {
+        setPulled(data)
+        setActiveId(data.prize.listingId)
+        setHistory((prev) => [data, ...prev].slice(0, 12))
+        setRipping(false)
+      }, 1600)
+    } catch {
+      setRipNote('The rip failed. Try again.')
+      setRipping(false)
+    }
+  }
+
   return (
     <div className="gacha-page">
       <MarketingNav active="gacha" />
@@ -141,7 +159,7 @@ export function GachaPage() {
             <h1>Open a pack.</h1>
             <p>Connect a wallet, then rip. The stage uses the Bey’s 3D model when one exists, and the product photo otherwise.</p>
             <div className="gacha-packs" role="group" aria-label="Choose a pack">
-              {PACKS.map((pack) => (
+              {GACHA_PACKS.map((pack) => (
                 <button
                   key={pack.id}
                   type="button"
@@ -157,6 +175,10 @@ export function GachaPage() {
               ))}
             </div>
             <div className="gacha-wallet">
+              <button type="button" className="gacha-rip" disabled={ripping} onClick={() => void ripPack()}>
+                {ripping ? 'Ripping…' : 'Rip pack'}
+              </button>
+              {ripNote ? <p>{ripNote}</p> : null}
               {wallet ? (
                 <button type="button" onClick={() => void disconnectWallet()}>
                   {wallet.slice(0, 4)}…{wallet.slice(-4)}
@@ -179,13 +201,22 @@ export function GachaPage() {
             )}
             <p>{active.name}</p>
             <p className="gacha-mark">{yen(marks[activeId])}</p>
+            {pulled ? (
+              <p className="gacha-pulled">
+                Pulled from the {GACHA_PACKS.find((p) => p.id === pulled.packId)?.name ?? 'pack'} ·{' '}
+                {listingById(pulled.prize.listingId)?.name ?? pulled.prize.listingId}
+              </p>
+            ) : null}
+            {history.length > 1 ? (
+              <p className="gacha-history">Session pulls: {history.length}</p>
+            ) : null}
           </div>
         </section>
 
         <section className="gacha-prizes" aria-label="Oracle prizes">
           <h2>In this pack</h2>
           <ul>
-            {PRIZES.map((prize) => {
+            {GACHA_PRIZES.map((prize) => {
               const item = listingById(prize.listingId)
               const name = item?.name ?? prize.listingId
               return (
