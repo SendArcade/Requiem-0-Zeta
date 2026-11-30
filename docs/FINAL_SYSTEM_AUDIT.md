@@ -22,7 +22,7 @@ Bey pages printed the Requiem id as text. They did not link to `/product/{id}` o
 
 No mesh file was pointed at a different Bey among the 26 product rows, except `bx-009`, which stays UNVERIFIED (seed name `Arc`, file `arc_wizard.fbx`).
 
-`GET /api/x/feed` 404s on the Next host because the handler lives only in the unused Express server.
+`GET /api/x/feed` is now a native Next route on the web app; it no longer 404s on the Next host.
 
 ## What changed in code
 
@@ -88,11 +88,11 @@ No model before/after change. New assets created: none.
 - Responsive, keyboard, and bundle checks were not re-run in a browser during this pass.
 - The Pricing, Seed inventory, and Grading pages were read in the browser. Their rules are recorded next to what the code actually does. The L10–L3 grade scale and the $5k buy plan are not implemented.
 - UX-03 Wizard Rod (`prod-x-ux-03-complete-loose`, blade `x-blade-wizard-rod`) is in the Requiem seed and on the RIPBEYS page as a Taiwan resale example. No RIPBEYS listing bridges to it. No listing was added, and the page’s NT$295 → NT$2,500 figure was not written into the UI.
-- `/api/x/feed` still 404s on the Next host.
+- `/api/x/feed` now exists on the Next host (ported from the Express handler; no longer a 404).
 - This pass was not deployed.
 
 ## Follow-up from the two audits
 
 [Catalogue identity](173e0b09-139b-4ecc-a1ee-6fa25f72d383) confirmed all 26 product-oracle listings: display name, model file, and `requiemProductId` are the same Bey. `bx-002` stays Dran Dagger on BX-20, not Wizard Arrow / BX-02. `bx-003` and `bx-201` share the starter `_st` Phoenix Wing mesh. Four conflict rows stay unbound: `bx-231` (Dagger Dran 4-70Q), `bx-275` (Dagger Dran 4-60R without a blade), `bx-274` and `bx-276` (UI pieces). No product id was invented for them.
 
-[Oracle integration](47f6a026-9e9d-4f35-a25e-5999d3f28a1f) failed on the public grid while that file still fetched every eligible part. The working tree now fetches `isProductOracleEligible` only. Its other finding stands: part-only records were titled “Oracle value.” The chart kicker now says “Part mark · not a whole-Bey price” when the bridge has no product id. `/api/x/feed` is still only on the unused Express server.
+[Oracle integration](47f6a026-9e9d-4f35-a25e-5999d3f28a1f) failed on the public grid while that file still fetched every eligible part. The working tree now fetches `isProductOracleEligible` only. Its other finding stands: part-only records were titled “Oracle value.” The chart kicker now says “Part mark · not a whole-Bey price” when the bridge has no product id. `/api/x/feed` is now a Next route in the web app.
