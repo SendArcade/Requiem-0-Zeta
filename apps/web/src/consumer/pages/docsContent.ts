@@ -308,7 +308,7 @@ export const docPages: DocPage[] = [
       },
       {
         kind: 'note',
-        text: 'The X feed route /api/x/feed exists on an unused Express server. The production web process does not serve it, so the landing strip can 404. Copying that scraper onto the Oracle process was not done.',
+        text: 'The X feed route /api/x/feed is served by the Next web app itself. It scrapes the public timeline, caches for three minutes in process memory, and returns an empty payload instead of a partial scrape when upstreams fail.',
       },
     ],
   },

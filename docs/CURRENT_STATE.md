@@ -17,6 +17,10 @@ The source tree now has one Next web application and a separate worker applicati
 - Catalogue “Oracle ready” ordering and “Product marks” counts use fetched finite valuations rather than identity mappings.
 - Regression checks: `pnpm --filter @beyoracle/web test`.
 
+## X feed
+
+`GET /api/x/feed` is now a native Next route (`apps/web/src/app/api/x/feed/route.ts` + `apps/web/src/lib/x-feed.ts`), ported from the unused RIPBEYS Express handler. It scrapes the public timeline (or the official X API with `X_BEARER_TOKEN`), caches for 3 minutes in process memory, and returns an empty payload when upstreams fail. The landing strip no longer 404s.
+
 ## Backend reliability
 
 - The complete suite passes: 309 tests plus six architecture checks with original assertion thresholds and runner timeouts. Product matching selects code candidates before conflict checks; catalogue part lookup refreshes an index when the file changes.
