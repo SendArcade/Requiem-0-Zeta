@@ -4,6 +4,7 @@ import {
   CRON_TICK,
   INGEST_BACKFILL_LANDED,
   INGEST_SOURCE,
+  GACHA_PRICE_SYNC,
   ORACLE_RECOMPUTE,
   POLL_SOURCES,
   PRODUCT_BACKFILL_SHARD,
@@ -11,11 +12,14 @@ import {
   type AlertsCheckPayload,
   type IngestBackfillLandedPayload,
   type IngestSourcePayload,
+  type GachaPriceSyncPayload,
   type OracleRecomputePayload,
   type ProductBackfillShardPayload,
 } from "@beyoracle/jobs";
 import {
   backfillLandedJpy,
+  getGachaPriceSyncEnqueuer,
+  recomputeProductOracleSnapshotsBatch,
   recomputeOracleSnapshotsBatch,
   runProductBackfillShard,
   runScheduledIngest,
@@ -64,7 +68,52 @@ export async function handleJob(
       case ORACLE_RECOMPUTE: {
         const payload = parseJobPayload(ORACLE_RECOMPUTE, job.data) as OracleRecomputePayload;
         await recomputeOracleSnapshotsBatch(payload.partIds);
-        return { recomputed: payload.partIds.length, reason: payload.reason };
+        const changedProductIds = await recomputeProductOracleSnapshotsBatch(
+          payload.productIds
+        );
+        if (
+          payload.reason === "ingest" &&
+          payload.productIds.length > 0 &&
+          process.env.GACHA_EVENT_SYNC === "1"
+        ) {
+          const enqueuer = getGachaPriceSyncEnqueuer();
+          if (enqueuer) await enqueuer(payload.productIds);
+        }
+        return {
+          recomputedParts: payload.partIds.length,
+          recomputedProducts: payload.productIds.length,
+          changedProductIds,
+          reason: payload.reason,
+        };
+      }
+
+      case GACHA_PRICE_SYNC: {
+        const payload = parseJobPayload(
+          GACHA_PRICE_SYNC,
+          job.data
+        ) as GachaPriceSyncPayload;
+        if (process.env.GACHA_EVENT_SYNC !== "1") {
+          return {
+            skipped: true,
+            reason: "GACHA_EVENT_SYNC is not enabled",
+            productIds: payload.productIds,
+          };
+        }
+        const { resolveGachaOperatorConfig, syncReferencePrices } = await import(
+          "@beyoracle/gacha-operator"
+        );
+        const report = await syncReferencePrices(
+          resolveGachaOperatorConfig({ dryRun: true }),
+          { productIds: payload.productIds }
+        );
+        console.log(
+          `[worker] ${GACHA_PRICE_SYNC}: ${report.wouldUpdate} proposals, ` +
+            `${report.skipped} skipped`
+        );
+        if (report.errors.length) {
+          throw new Error(`gacha price sync errors: ${report.errors.join("; ")}`);
+        }
+        return report;
       }
 
       case ALERTS_CHECK: {
@@ -97,6 +146,8 @@ export async function handleJob(
           shardCount: payload.shardCount,
           generations: payload.generations,
           priorityOnly: payload.priorityOnly,
+          gapsOnly: payload.gapsOnly,
+          maxNComps: payload.maxNComps,
           maxQueries: payload.maxQueries,
           maxProducts: payload.maxProducts,
           closeDb: false,

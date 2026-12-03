@@ -30,6 +30,7 @@ export const SOURCE_DEFAULT_EVIDENCE: Record<SourceId, EvidenceKind> = {
   yahoo_auctions_jp: "confirmed_sale",
   shopee_tw: "confirmed_sale",
   ebay_com: "confirmed_sale",
+  rakuma_jp: "confirmed_sale",
   ruten_tw: "demand_proxy",
   mandarake_jp: "active_ask",
   suruga_ya_jp: "dealer_buyback_offer",

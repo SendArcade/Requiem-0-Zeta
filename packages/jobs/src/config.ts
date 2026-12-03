@@ -27,6 +27,14 @@ export const RETRY_POLICIES: Record<JobName, JobRetryPolicy> = {
     removeOnComplete: 200,
     removeOnFail: 100,
   },
+  "gacha.price-sync": {
+    attempts: 3,
+    backoff: { type: "exponential", delay: 15_000 },
+    // Stable per-product IDs dedupe while active, then allow the next mark
+    // change to enqueue a fresh job after completion/final failure.
+    removeOnComplete: true,
+    removeOnFail: true,
+  },
   "alerts.check": {
     attempts: 2,
     backoff: { type: "fixed", delay: 10_000 },

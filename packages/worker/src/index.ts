@@ -6,6 +6,7 @@ import {
   CONTROL_QUEUE,
 } from "@beyoracle/jobs";
 import {
+  registerGachaPriceSyncEnqueuer,
   registerOracleRecomputeEnqueuer,
   purgeBadComps,
   recomputeAllOracleSnapshots,
@@ -21,6 +22,7 @@ import { Redis } from "ioredis";
 import { bootstrapDatabaseIfNeeded } from "./bootstrap.js";
 import { dispatchCronTick, syncScheduledCronTick } from "./dispatch.js";
 import { enqueueOracleRecompute } from "./enqueue-oracle.js";
+import { enqueueGachaPriceSync } from "./enqueue-gacha.js";
 import {
   enqueueProductBackfillFleet,
   parseProductBackfillGenerations,
@@ -31,7 +33,9 @@ const INTERVAL_MS = Number(process.env.INGEST_INTERVAL_MS ?? 15 * 60 * 1000);
 /** Higher concurrency when fleet-processing product backfill shards. */
 const WORKER_CONCURRENCY = Number(
   process.env.WORKER_CONCURRENCY ??
-    (process.env.PRODUCT_BACKFILL_FLEET === "1" || process.env.PRODUCT_BACKFILL_ENQUEUE === "1"
+    (process.env.GACHA_EVENT_SYNC === "1"
+      ? 8
+      : process.env.PRODUCT_BACKFILL_FLEET === "1" || process.env.PRODUCT_BACKFILL_ENQUEUE === "1"
       ? 8
       : 2)
 );
@@ -59,6 +63,24 @@ async function main() {
     console.log("[worker] recompute complete:", JSON.stringify(recomputed));
   }
 
+  if (process.env.GACHA_SYNC_PRICES === "1") {
+    const { resolveGachaOperatorConfig, syncReferencePrices } = await import(
+      "@beyoracle/gacha-operator"
+    );
+    if (process.env.GACHA_DRY_RUN === "0") {
+      throw new Error(
+        "GACHA_DRY_RUN=0 is blocked on the worker. Railway must not hold Solana secrets. Apply price diffs from /inventory with Phantom or Ledger."
+      );
+    }
+    console.log("[worker] GACHA_SYNC_PRICES=1 dryRun=true — oracle price proposals only");
+    const gachaConfig = resolveGachaOperatorConfig({ dryRun: true });
+    const report = await syncReferencePrices(gachaConfig);
+    console.log("[worker] gacha price sync complete:", JSON.stringify(report));
+    if (report.errors.length) {
+      throw new Error(`gacha price sync errors: ${report.errors.join("; ")}`);
+    }
+  }
+
   if (process.env.PRODUCT_BACKFILL === "1") {
     // Static single-process backfill OR one shard of a static fleet.
     const shardCountEnv = process.env.PRODUCT_BACKFILL_SHARD_COUNT;
@@ -74,6 +96,7 @@ async function main() {
         shardCount,
         generations: parseProductBackfillGenerations(),
         priorityOnly: process.env.PRODUCT_BACKFILL_PRIORITY_ONLY === "1",
+        gapsOnly: process.env.PRODUCT_BACKFILL_GAPS_ONLY === "1",
         closeDb: false,
       });
       console.log("[worker] product backfill shard complete:", JSON.stringify(report));
@@ -93,6 +116,9 @@ async function main() {
 
   registerOracleRecomputeEnqueuer((partIds: string[], reason: "ingest" | "manual" | "backfill", productIds?: string[]) =>
     enqueueOracleRecompute(queue, partIds, reason, productIds)
+  );
+  registerGachaPriceSyncEnqueuer((productIds: string[]) =>
+    enqueueGachaPriceSync(queue, productIds)
   );
 
   try {
@@ -189,6 +215,10 @@ async function main() {
         shardCount: parseShardCount(process.env.PRODUCT_BACKFILL_SHARD_COUNT),
         generations,
         priorityOnly: process.env.PRODUCT_BACKFILL_PRIORITY_ONLY === "1",
+        gapsOnly: process.env.PRODUCT_BACKFILL_GAPS_ONLY === "1",
+        maxNComps: process.env.PRODUCT_BACKFILL_MAX_N_COMPS
+          ? Number(process.env.PRODUCT_BACKFILL_MAX_N_COMPS)
+          : undefined,
         maxQueriesPerShard: process.env.PRODUCT_BACKFILL_MAX_QUERIES
           ? Number(process.env.PRODUCT_BACKFILL_MAX_QUERIES)
           : undefined,

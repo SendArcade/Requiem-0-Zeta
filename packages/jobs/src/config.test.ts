@@ -3,6 +3,7 @@ import {
   bullmqWorkerLockOpts,
   DEFAULT_BULLMQ_LOCK_DURATION_MS,
   DEFAULT_BULLMQ_LOCK_RENEW_MS,
+  RETRY_POLICIES,
 } from "./config.js";
 
 describe("bullmqWorkerLockOpts", () => {
@@ -22,5 +23,15 @@ describe("bullmqWorkerLockOpts", () => {
     expect(opts.lockDuration).toBe(DEFAULT_BULLMQ_LOCK_DURATION_MS);
     expect(opts.lockRenewTime).toBeGreaterThan(0);
     expect(opts.lockRenewTime).toBeLessThan(opts.lockDuration);
+  });
+});
+
+describe("gacha.price-sync retry policy", () => {
+  it("removes finished jobs so stable product IDs can be reused", () => {
+    expect(RETRY_POLICIES["gacha.price-sync"]).toMatchObject({
+      attempts: 3,
+      removeOnComplete: true,
+      removeOnFail: true,
+    });
   });
 });

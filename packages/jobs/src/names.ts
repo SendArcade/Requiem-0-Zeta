@@ -3,6 +3,7 @@
 export const CRON_TICK = "cron.tick" as const;
 export const INGEST_SOURCE = "ingest.source" as const;
 export const ORACLE_RECOMPUTE = "oracle.recompute" as const;
+export const GACHA_PRICE_SYNC = "gacha.price-sync" as const;
 export const ALERTS_CHECK = "alerts.check" as const;
 export const INGEST_BACKFILL_LANDED = "ingest.backfill-landed" as const;
 /** One shard of parallel product backfill (fleet of workers). */
@@ -15,6 +16,7 @@ export const JOB_NAMES = [
   CRON_TICK,
   INGEST_SOURCE,
   ORACLE_RECOMPUTE,
+  GACHA_PRICE_SYNC,
   ALERTS_CHECK,
   INGEST_BACKFILL_LANDED,
   PRODUCT_BACKFILL_SHARD,

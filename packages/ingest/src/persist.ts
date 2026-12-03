@@ -29,7 +29,7 @@ import {
   resolveEvidenceKind,
 } from "@beyoracle/shared";
 import { publishEvent, type SaleEvent } from "@beyoracle/events";
-import { and, desc, eq, gt, inArray, or } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, or, sql } from "drizzle-orm";
 import type { IngestMatch } from "./match-ingest.js";
 import {
   shouldPersistMatch,
@@ -37,6 +37,7 @@ import {
 } from "./match-confidence-routing.js";
 import {
   deferOracleRecomputeEnabled,
+  getGachaPriceSyncEnqueuer,
   getOracleRecomputeEnqueuer,
 } from "./oracle-recompute.js";
 
@@ -417,75 +418,79 @@ export async function recomputeOracleSnapshot(partId: string): Promise<void> {
     });
 }
 
-export async function recomputeProductOracleSnapshot(productId: string): Promise<void> {
+export async function recomputeProductOracleSnapshot(productId: string): Promise<boolean> {
   const db = getDb();
-  const product = getProductById(productId);
-  if (!product) return;
+  return db.transaction(async (tx) => {
+    // Serialize only this SKU across worker processes; different products
+    // remain parallel.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${productId}))`);
 
-  const recipeParts = product.partIds
-    .map((id) => getPartById(id))
-    .filter((p): p is NonNullable<typeof p> => p != null);
+    const product = getProductById(productId);
+    if (!product) return false;
 
-  if (!isProductMarkEligible(product, recipeParts)) {
-    await db
-      .delete(productOracleSnapshots)
-      .where(eq(productOracleSnapshots.productId, productId));
-    return;
-  }
+    const previous = await tx
+      .select({ value: productOracleSnapshots.value })
+      .from(productOracleSnapshots)
+      .where(
+        and(
+          eq(productOracleSnapshots.productId, productId),
+          eq(productOracleSnapshots.sourcesMask, allSourcesMask())
+        )
+      )
+      .limit(1);
+    const previousValue = previous[0]?.value ?? null;
 
-  const rows = await db
-    .select({
-      price: observations.price,
-      currency: observations.currency,
-      source: observations.source,
-      observedAt: observations.observedAt,
-      status: observations.status,
-      condition: observations.condition,
-      landedJpy: observations.landedJpy,
-      fxRateAtSale: observations.fxRateAtSale,
-      rawJson: observations.rawJson,
-    })
-    .from(productMatches)
-    .innerJoin(observations, eq(productMatches.observationId, observations.id))
-    .where(and(eq(productMatches.productId, productId), compEligibleFilter));
+    const recipeParts = product.partIds
+      .map((id) => getPartById(id))
+      .filter((p): p is NonNullable<typeof p> => p != null);
 
-  // Published product marks only from real marketplace comps — never seed/demo fixtures.
-  const liveRows = rows.filter((r) => isLiveMarketplaceComp(r.rawJson));
+    if (!isProductMarkEligible(product, recipeParts)) {
+      await tx
+        .delete(productOracleSnapshots)
+        .where(eq(productOracleSnapshots.productId, productId));
+      return previousValue !== null;
+    }
 
-  const comps = liveRows.map((r) => rowToCompInput(r));
+    const rows = await tx
+      .select({
+        price: observations.price,
+        currency: observations.currency,
+        source: observations.source,
+        observedAt: observations.observedAt,
+        status: observations.status,
+        condition: observations.condition,
+        landedJpy: observations.landedJpy,
+        fxRateAtSale: observations.fxRateAtSale,
+        rawJson: observations.rawJson,
+      })
+      .from(productMatches)
+      .innerJoin(observations, eq(productMatches.observationId, observations.id))
+      .where(and(eq(productMatches.productId, productId), compEligibleFilter));
 
-  // Burst: 7d then 90d fallback. Other gens: multi-month window. Sealed never in default/starter pool.
-  const snap = computeProductOracleValue(product, comps, {
-    sourcesMask: allSourcesMask(),
-    targetCurrency: "JPY",
-  });
+    // Published product marks only from real marketplace comps — never seed/demo fixtures.
+    const liveRows = rows.filter((r) => isLiveMarketplaceComp(r.rawJson));
 
-  if (!snap) {
-    await db
-      .delete(productOracleSnapshots)
-      .where(eq(productOracleSnapshots.productId, productId));
-    return;
-  }
+    const comps = liveRows.map((r) => rowToCompInput(r));
 
-  await db
-    .insert(productOracleSnapshots)
-    .values({
-      id: randomUUID(),
-      productId,
-      sourcesMask: snap.sourcesMask,
-      value: snap.value,
-      low: snap.low,
-      high: snap.high,
-      ciLow: (snap as { ciLow?: number | null }).ciLow ?? null,
-      ciHigh: (snap as { ciHigh?: number | null }).ciHigh ?? null,
-      nComps: snap.nComps,
-      asOf: snap.asOf,
-      currency: snap.currency,
-      confidence: snap.confidence,
-    })
-    .onConflictDoUpdate({
-      target: [productOracleSnapshots.productId, productOracleSnapshots.sourcesMask],
-      set: {
+    // Burst: 7d then 90d fallback. Other gens: multi-month window. Sealed never in default/starter pool.
+    const snap = computeProductOracleValue(product, comps, {
+      sourcesMask: allSourcesMask(),
+      targetCurrency: "JPY",
+    });
+
+    if (!snap) {
+      await tx
+        .delete(productOracleSnapshots)
+        .where(eq(productOracleSnapshots.productId, productId));
+      return previousValue !== null;
+    }
+
+    await tx
+      .insert(productOracleSnapshots)
+      .values({
+        id: randomUUID(),
+        productId,
+        sourcesMask: snap.sourcesMask,
         value: snap.value,
         low: snap.low,
         high: snap.high,
@@ -495,8 +500,23 @@ export async function recomputeProductOracleSnapshot(productId: string): Promise
         asOf: snap.asOf,
         currency: snap.currency,
         confidence: snap.confidence,
-      },
-    });
+      })
+      .onConflictDoUpdate({
+        target: [productOracleSnapshots.productId, productOracleSnapshots.sourcesMask],
+        set: {
+          value: snap.value,
+          low: snap.low,
+          high: snap.high,
+          ciLow: (snap as { ciLow?: number | null }).ciLow ?? null,
+          ciHigh: (snap as { ciHigh?: number | null }).ciHigh ?? null,
+          nComps: snap.nComps,
+          asOf: snap.asOf,
+          currency: snap.currency,
+          confidence: snap.confidence,
+        },
+      });
+    return previousValue === null || previousValue !== snap.value;
+  });
 }
 
 export async function persistIngestBatch(
@@ -564,6 +584,15 @@ async function finishOracleRecompute(
 
   await recomputeOracleSnapshotsBatch(parts);
   await recomputeProductOracleSnapshotsBatch(products);
+  // Enqueue all ingest-touched products, not only changed rows. This makes a
+  // retry after Redis trouble safe: the gacha job re-reads the current mark and
+  // its delta gate turns unchanged marks into no-op proposals.
+  if (products.length > 0 && process.env.GACHA_EVENT_SYNC === "1") {
+    const enqueuer = getGachaPriceSyncEnqueuer();
+    if (enqueuer) {
+      await enqueuer(products);
+    }
+  }
 }
 
 /** Store rejected lot titles for audit — no match, never a comp. */
@@ -598,12 +627,19 @@ export async function recomputeOracleSnapshotsBatch(
 /** Parallel product oracle recompute — v1 uses productId as assetId. */
 export async function recomputeProductOracleSnapshotsBatch(
   productIds: Iterable<string>
-): Promise<void> {
+): Promise<string[]> {
   const ids = [...new Set(productIds)];
+  const changed: string[] = [];
   for (let i = 0; i < ids.length; i += RECOMPUTE_CONCURRENCY) {
     const chunk = ids.slice(i, i + RECOMPUTE_CONCURRENCY);
-    await Promise.all(chunk.map((productId) => recomputeProductOracleSnapshot(productId)));
+    const results = await Promise.all(
+      chunk.map((productId) => recomputeProductOracleSnapshot(productId))
+    );
+    results.forEach((didChange, index) => {
+      if (didChange) changed.push(chunk[index]!);
+    });
   }
+  return changed;
 }
 
 /** Sale events for SSE replay — survives Redis pub/sub gaps. */

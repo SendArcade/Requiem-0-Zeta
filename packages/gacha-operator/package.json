@@ -1,0 +1,39 @@
+{
+  "name": "@beyoracle/gacha-operator",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./data/*": "./data/*"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "sync-prices": "tsx src/cli/sync-prices.ts",
+    "setup-check": "tsx src/cli/setup-check.ts",
+    "create-squads": "tsx src/cli/create-squads.ts",
+    "squads-init-gacha": "tsx src/cli/squads-init-gacha.ts"
+  },
+  "dependencies": {
+    "@anchor-lang/core": "^1.0.2",
+    "@beyoracle/db": "workspace:*",
+    "@beyoracle/shared": "workspace:*",
+    "@sqds/multisig": "^2.1.4",
+    "@solana/web3.js": "^1.98.4",
+    "bn.js": "^5.2.1",
+    "drizzle-orm": "^0.39.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.7",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.5"
+  }
+}

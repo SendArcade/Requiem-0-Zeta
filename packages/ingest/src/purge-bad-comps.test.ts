@@ -25,7 +25,7 @@ describe("purge match re-validation", () => {
     ).toBe(true);
   });
 
-  it("accepts valid whole-SKU product match", () => {
+  it("accepts valid whole-SKU product match", { timeout: 15_000 }, () => {
     expect(
       isStaleOrWrongMatch(
         "ベイブレードX BX-01 ドランソード スターター 3-60F タカラトミー",

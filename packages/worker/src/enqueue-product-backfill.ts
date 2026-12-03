@@ -14,6 +14,7 @@ import {
 } from "@beyoracle/jobs";
 import {
   assertShardPartition,
+  assertShardPartitionAsync,
   buildProductBackfillShardJobs,
   parseShardCount,
 } from "@beyoracle/ingest";
@@ -29,20 +30,33 @@ export async function enqueueProductBackfillFleet(
     shardCount?: number;
     generations?: Generation[];
     priorityOnly?: boolean;
+    gapsOnly?: boolean;
+    maxNComps?: number;
     maxQueriesPerShard?: number;
   }
 ): Promise<{ shardCount: number; enqueued: number; totalProducts: number }> {
   const shardCount = parseShardCount(opts?.shardCount);
   const generations = opts?.generations ?? parseProductBackfillGenerations();
-  const partition = assertShardPartition(shardCount, {
-    generations,
-    priorityOnly: opts?.priorityOnly,
-  });
+  const gapsOnly =
+    opts?.gapsOnly ?? process.env.PRODUCT_BACKFILL_GAPS_ONLY === "1";
+  const partition = gapsOnly
+    ? await assertShardPartitionAsync(shardCount, {
+        generations,
+        priorityOnly: opts?.priorityOnly,
+        gapsOnly: true,
+        maxNComps: opts?.maxNComps,
+      })
+    : assertShardPartition(shardCount, {
+        generations,
+        priorityOnly: opts?.priorityOnly,
+      });
 
   const jobs = buildProductBackfillShardJobs({
     shardCount,
     generations,
     priorityOnly: opts?.priorityOnly,
+    gapsOnly,
+    maxNComps: opts?.maxNComps,
     maxQueriesPerShard: opts?.maxQueriesPerShard,
     runId: process.env.PRODUCT_BACKFILL_RUN_ID,
   });

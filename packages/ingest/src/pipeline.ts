@@ -5,6 +5,7 @@ import { isIngestEligible } from "@beyoracle/shared";
 import { EbayComSource } from "./adapters/ebay-com.js";
 import { MandarakeJpSource } from "./adapters/mandarake-jp.js";
 import { MercariJpSource } from "./adapters/mercari-jp.js";
+import { RakumaJpSource } from "./adapters/rakuma-jp.js";
 import { RutenTwSource } from "./adapters/ruten-tw.js";
 import { ShopeeTwSource } from "./adapters/shopee-tw.js";
 import { SurugaYaJpSource } from "./adapters/suruga-ya-jp.js";
@@ -20,6 +21,7 @@ export function getSources(): PricingSource[] {
     new MandarakeJpSource(),
     new SurugaYaJpSource(),
     new EbayComSource(),
+    new RakumaJpSource(),
   ];
 }
 

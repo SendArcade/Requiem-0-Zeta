@@ -3,12 +3,14 @@
 # Per-service Dockerfile (set as service variables in Railway):
 #   web:    RAILWAY_DOCKERFILE_PATH=apps/web/Dockerfile
 #   worker: RAILWAY_DOCKERFILE_PATH=packages/worker/Dockerfile
+#   gatcha: RAILWAY_DOCKERFILE_PATH=magic-gatcha/Dockerfile  (or railway.gatcha.toml)
 #
 # Deploy:
 #   railway service link web && railway up --detach
 #   railway service link worker && railway up --detach
+#   railway service link gatcha && railway up --detach
 #
-# Service-specific overrides: railway.web.toml / railway.worker.toml
+# Service-specific overrides: railway.web.toml / railway.worker.toml / railway.gatcha.toml
 
 [deploy]
 restartPolicyType = "ON_FAILURE"

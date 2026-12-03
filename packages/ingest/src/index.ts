@@ -12,6 +12,7 @@ export { ShopeeTwSource } from "./adapters/shopee-tw.js";
 export { ShopeeAccessError, ShopeeClient } from "./adapters/shopee/client.js";
 export { YahooAuctionsJpSource } from "./adapters/yahoo-auctions-jp.js";
 export { EbayComSource } from "./adapters/ebay-com.js";
+export { RakumaJpSource } from "./adapters/rakuma-jp.js";
 export {
   YahooAuctionsClient,
   YahooRequestError,
@@ -29,12 +30,15 @@ export {
   buildProductBackfillQueryPlan,
   buildProductBackfillTargets,
   listPublishableProducts,
+  parseProductBackfillGenerations,
   PRIORITY_PRODUCT_IDS,
 } from "./product-backfill-query-plan.js";
 export {
   runProductBackfill,
   shouldRunProductBackfill,
   listProductBackfillSources,
+  RETAIL_MARKET_SOURCES,
+  SECONDARY_MARKET_SOURCES,
   PRODUCT_BACKFILL_JOB,
 } from "./product-backfill.js";
 export type { ProductBackfillReport } from "./product-backfill.js";
@@ -44,13 +48,23 @@ export {
   parseShardCount,
   parseShardId,
   listProductsForShard,
+  listProductsForShardAsync,
+  listPublishableProductsForBackfill,
   buildShardQueryPlan,
   assertShardPartition,
+  assertShardPartitionAsync,
   runProductBackfillShard,
   buildProductBackfillShardJobs,
   PRODUCT_BACKFILL_SHARD_JOB,
   DEFAULT_PRODUCT_BACKFILL_SHARD_COUNT,
 } from "./product-backfill-shards.js";
+export {
+  filterProductsByCompGap,
+  filterPublishableGaps,
+  gapsOnlyFromEnv,
+  loadProductCompCounts,
+  parseGapMaxNComps,
+} from "./product-backfill-gaps.js";
 export type {
   ProductBackfillShardReport,
   ProductShardTarget,
@@ -76,10 +90,18 @@ export {
   persistObservation,
   recomputeOracleSnapshot,
   recomputeOracleSnapshotsBatch,
+  recomputeProductOracleSnapshot,
+  recomputeProductOracleSnapshotsBatch,
   fetchRecentSales,
 } from "./persist.js";
 
-export { registerOracleRecomputeEnqueuer, deferOracleRecomputeEnabled, getOracleRecomputeEnqueuer } from "./oracle-recompute.js";
+export {
+  registerOracleRecomputeEnqueuer,
+  deferOracleRecomputeEnabled,
+  getOracleRecomputeEnqueuer,
+  registerGachaPriceSyncEnqueuer,
+  getGachaPriceSyncEnqueuer,
+} from "./oracle-recompute.js";
 
 export { approveReviewQueueItem, rejectReviewQueueItem } from "./review-queue.js";
 export { fetchSaleEventsSince, fetchRecentProductSales } from "./persist.js";

@@ -9,8 +9,8 @@ import {
   listPublishableProducts,
   PRIORITY_PRODUCT_IDS,
 } from "../product-backfill-query-plan.js";
-import { allSourcesMask, DEFAULT_PUBLISHED_MIN_COMPS, type Generation } from "@beyoracle/shared";
-import { eq } from "drizzle-orm";
+import { resolveProductCompCounts } from "../product-backfill-gaps.js";
+import { DEFAULT_PUBLISHED_MIN_COMPS, type Generation } from "@beyoracle/shared";
 
 async function main() {
   const genFlag = process.argv.indexOf("--generation");
@@ -22,31 +22,26 @@ async function main() {
   });
 
   const db = getDb();
-  const snaps = await db
-    .select()
-    .from(productOracleSnapshots)
-    .where(eq(productOracleSnapshots.sourcesMask, allSourcesMask()));
-
-  const snapByProduct = new Map(snaps.map((s) => [s.productId, s]));
+  const snaps = await db.select().from(productOracleSnapshots);
+  const compByProduct = resolveProductCompCounts(snaps);
   const minComps = DEFAULT_PUBLISHED_MIN_COMPS;
+  const nComps = (productId: string) => compByProduct.get(productId) ?? 0;
 
   const withComps = publishable.filter(
-    (p: (typeof publishable)[number]) => (snapByProduct.get(p.id)?.nComps ?? 0) >= 1
+    (p: (typeof publishable)[number]) => nComps(p.id) >= 1
   ).length;
   const withMark = publishable.filter(
-    (p: (typeof publishable)[number]) =>
-      (snapByProduct.get(p.id)?.nComps ?? 0) >= minComps
+    (p: (typeof publishable)[number]) => nComps(p.id) >= minComps
   ).length;
   const priorityWithMark = (PRIORITY_PRODUCT_IDS as readonly string[]).filter(
-    (id: string) => (snapByProduct.get(id)?.nComps ?? 0) >= minComps
+    (id: string) => nComps(id) >= minComps
   ).length;
 
   const sparsePriority = (PRIORITY_PRODUCT_IDS as readonly string[]).filter(
-    (id: string) => (snapByProduct.get(id)?.nComps ?? 0) < minComps
+    (id: string) => nComps(id) < minComps
   ).map((id: string) => {
     const p = publishable.find((x: (typeof publishable)[number]) => x.id === id);
-    const snap = snapByProduct.get(id);
-    return `${p?.nameEn ?? id} nComps=${snap?.nComps ?? 0}`;
+    return `${p?.nameEn ?? id} nComps=${nComps(id)}`;
   });
 
   const pct = publishable.length
@@ -67,7 +62,7 @@ async function main() {
       const genProducts = publishable.filter((p) => p.generation === gen);
       if (genProducts.length === 0) continue;
       const genWithMark = genProducts.filter(
-        (p) => (snapByProduct.get(p.id)?.nComps ?? 0) >= minComps
+        (p) => nComps(p.id) >= minComps
       ).length;
       const genPct = ((genWithMark / genProducts.length) * 100).toFixed(1);
       console.log(

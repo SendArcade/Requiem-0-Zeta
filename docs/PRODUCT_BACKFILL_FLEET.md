@@ -53,6 +53,37 @@ Goal: fill **all publishable complete Beyblade SKUs** (starter / complete_loose 
 | `PRODUCT_BACKFILL_QUERY_BATCH` | `10`–`20` | Queries per batch inside a shard |
 | `INGEST_LIMIT_PER_QUERY` | `25`–`40` | Listings per marketplace query |
 | `PRODUCT_BACKFILL_GENERATIONS` | `burst` | Next pass is Burst-only (Wave 0+1 identity recut). Use `all` for the full catalog. Do not write venue yen as marks. |
+| `PRODUCT_BACKFILL_GAPS_ONLY` | `1` | **Recommended for restart passes** — only products with `nComps ≤ PRODUCT_BACKFILL_MAX_N_COMPS` (default 2). Skips Beyblades that already have a published mark. |
+| `PRODUCT_BACKFILL_MAX_N_COMPS` | `2` | Gap ceiling; default is `DEFAULT_PUBLISHED_MIN_COMPS - 1` (2). |
+| `PRODUCT_BACKFILL_RUN_ID` | e.g. `2026-08-gaps` | Bump when starting a new fleet pass so BullMQ re-enqueues shard jobs. |
+
+### Gap-only restart (efficient pass)
+
+Observations are already deduped by `(source, externalId)` — re-ingesting the same Mercari listing updates the row, it does not create duplicate comps. The waste in a full-catalog fleet is **re-querying marketplaces for SKUs that already have ≥3 live solds**. Gap-only mode reads `product_oracle_snapshots` and targets only sparse products.
+
+```bash
+# Preview gap counts (needs DATABASE_URL)
+PRODUCT_BACKFILL_GAPS_ONLY=1 PRODUCT_BACKFILL_SHARD_COUNT=64 pnpm backfill:products:fleet-plan
+
+# Baseline coverage
+railway run --service worker pnpm product:coverage
+
+# Start gap fleet on Railway worker
+railway variable set \
+  PRODUCT_BACKFILL_GAPS_ONLY=1 \
+  PRODUCT_BACKFILL_RUN_ID=2026-08-gaps \
+  PRODUCT_BACKFILL_ENQUEUE=1 \
+  PRODUCT_BACKFILL_ENQUEUE_DONE=0 \
+  PRODUCT_BACKFILL_FLEET=1 \
+  PRODUCT_BACKFILL_SHARD_COUNT=64 \
+  BACKFILL_PAUSE_CRON_INGEST=1 \
+  MERCARI_API_ENABLED=1 \
+  --service worker
+# Scale worker replicas, then after queue drains:
+railway variable set PRODUCT_BACKFILL_ENQUEUE_DONE=1 PRODUCT_BACKFILL_FLEET=0 BACKFILL_PAUSE_CRON_INGEST=0 --service worker
+```
+
+Scheduled cron ingest rotates query slices over time so tick jobs do not hammer the same search strings every run.
 
 ### 3. Scale
 

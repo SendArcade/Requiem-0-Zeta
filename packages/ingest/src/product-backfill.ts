@@ -9,6 +9,21 @@ import { recomputeProductOracleSnapshotsBatch } from "./persist.js";
 import { startIngestRun } from "./runs.js";
 import { listEnabledSources, runSourceIngest } from "./source-ingest.js";
 
+/** Shop retail / ask shelves — not C2C or auction sold corridors. */
+export const RETAIL_MARKET_SOURCES: ReadonlySet<SourceId> = new Set([
+  "mandarake_jp",
+  "suruga_ya_jp",
+]);
+
+/** C2C, auction closed, and sold-listing corridors (secondary market). */
+export const SECONDARY_MARKET_SOURCES: SourceId[] = [
+  "mercari_jp",
+  "yahoo_auctions_jp",
+  "ruten_tw",
+  "ebay_com",
+  "rakuma_jp",
+];
+
 export const PRODUCT_BACKFILL_JOB = "product.backfill";
 
 export interface ProductBackfillReport {
@@ -39,13 +54,24 @@ export function listProductBackfillSources(): SourceId[] {
       .filter(Boolean)
   );
   const picked = enabled.filter((id) => allow.has(id));
+  let filtered =
+    picked.length === 0
+      ? enabled
+      : picked;
   if (picked.length === 0) {
     console.warn(
       `[product-backfill] PRODUCT_BACKFILL_SOURCES=${raw} matched no enabled sources — using all enabled`
     );
-    return enabled;
   }
-  return picked;
+  if (process.env.PRODUCT_BACKFILL_SECONDARY_ONLY === "1") {
+    filtered = filtered.filter((id) => !RETAIL_MARKET_SOURCES.has(id));
+    if (filtered.length === 0) {
+      console.warn(
+        "[product-backfill] PRODUCT_BACKFILL_SECONDARY_ONLY=1 removed all sources — check enabled corridors"
+      );
+    }
+  }
+  return filtered;
 }
 
 export async function shouldRunProductBackfill(): Promise<boolean> {

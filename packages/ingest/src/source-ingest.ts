@@ -31,6 +31,7 @@ const SOURCE_ENV_FLAGS: Record<SourceId, string> = {
   mandarake_jp: "MANDARAKE_API_ENABLED",
   suruga_ya_jp: "SURUGAYA_API_ENABLED",
   ebay_com: "EBAY_SOLD_ENABLED",
+  rakuma_jp: "RAKUMA_API_ENABLED",
 };
 
 function sourceLiveEnabled(source: PricingSource): boolean {

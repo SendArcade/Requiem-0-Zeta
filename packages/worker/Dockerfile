@@ -15,6 +15,7 @@ RUN pnpm --filter @beyoracle/shared build \
  && pnpm --filter @beyoracle/events build \
  && pnpm --filter @beyoracle/catalog build \
  && pnpm --filter @beyoracle/oracle build \
+ && pnpm --filter @beyoracle/gacha-operator build \
  && pnpm --filter @beyoracle/ingest build \
  && pnpm --filter @beyoracle/worker build
 

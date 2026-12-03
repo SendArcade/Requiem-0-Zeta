@@ -23,6 +23,23 @@ export const PRIORITY_PRODUCT_IDS = [
  */
 const DEFAULT_GENS: Generation[] = ["plastic", "metal", "burst", "x"];
 
+/**
+ * Parse PRODUCT_BACKFILL_GENERATIONS for fleet + shard runners.
+ * Unset/empty → burst only. `all` / `*` → full catalog.
+ */
+export function parseProductBackfillGenerations(
+  raw?: string | null
+): Generation[] {
+  const v = (raw ?? process.env.PRODUCT_BACKFILL_GENERATIONS)?.trim();
+  if (v == null || v === "") return ["burst"];
+  if (v === "all" || v === "*") return [...DEFAULT_GENS];
+  const gens = v
+    .split(",")
+    .map((s) => s.trim())
+    .filter((s): s is Generation => (DEFAULT_GENS as string[]).includes(s));
+  return gens.length ? gens : ["burst"];
+}
+
 const GEN_EN_LABEL: Record<Generation, string> = {
   plastic: "Plastic",
   metal: "Metal Fight",

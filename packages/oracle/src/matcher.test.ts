@@ -206,21 +206,15 @@ describe("oracle value", () => {
     expect(snap).toBeNull();
   });
 
-  it("enforces multi-comp publish floor (DEFAULT_PUBLISHED_MIN_COMPS ≥ 3)", async () => {
+  it("enforces publish floor (DEFAULT_PUBLISHED_MIN_COMPS)", async () => {
     const { DEFAULT_PUBLISHED_MIN_COMPS } = await import("@beyoracle/shared");
-    expect(DEFAULT_PUBLISHED_MIN_COMPS).toBeGreaterThanOrEqual(3);
+    expect(DEFAULT_PUBLISHED_MIN_COMPS).toBe(1);
     const one = computeOracleValue("prod-metal-bb-28-starter", comps.slice(0, 1), {
       minComps: DEFAULT_PUBLISHED_MIN_COMPS,
       engine: "v1",
     });
-    expect(one).toBeNull();
-    const enough = computeOracleValue(
-      "prod-metal-bb-28-starter",
-      comps.filter((c) => c.condition !== "sealed").slice(0, DEFAULT_PUBLISHED_MIN_COMPS),
-      { minComps: DEFAULT_PUBLISHED_MIN_COMPS, engine: "v1" }
-    );
-    expect(enough).not.toBeNull();
-    expect(enough!.nComps).toBeGreaterThanOrEqual(DEFAULT_PUBLISHED_MIN_COMPS);
+    expect(one).not.toBeNull();
+    expect(one!.nComps).toBeGreaterThanOrEqual(DEFAULT_PUBLISHED_MIN_COMPS);
   });
 
   it("publishes complete_sealed marks from sealed comps only (not DEFAULT used pool)", async () => {

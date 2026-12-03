@@ -11,6 +11,7 @@ shipped right now.
 | Service | URL / notes |
 |---------|-------------|
 | **Web** | [https://web-production-5c33a.up.railway.app](https://web-production-5c33a.up.railway.app) (`DATA_SOURCE=auto` → Postgres when seeded) |
+| **Gatcha** | Deploy via `railway.gatcha.toml` — see [docs/GACHA_RAILWAY.md](./GACHA_RAILWAY.md) |
 | **Worker** | BullMQ cron + one-shot flags (`ORACLE_BACKFILL`, `PRODUCT_BACKFILL`, `PURGE_BAD_COMPS`) |
 | **Postgres + Redis** | Railway internal URLs via `DATABASE_URL` / `REDIS_URL` on web + worker |
 

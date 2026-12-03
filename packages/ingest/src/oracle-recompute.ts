@@ -9,7 +9,10 @@ export type OracleRecomputeEnqueuer = (
   productIds?: string[]
 ) => Promise<void>;
 
+export type GachaPriceSyncEnqueuer = (productIds: string[]) => Promise<void>;
+
 let enqueuer: OracleRecomputeEnqueuer | null = null;
+let gachaPriceSyncEnqueuer: GachaPriceSyncEnqueuer | null = null;
 
 /** Worker calls this at startup to wire oracle.recompute jobs. */
 export function registerOracleRecomputeEnqueuer(fn: OracleRecomputeEnqueuer): void {
@@ -22,4 +25,15 @@ export function deferOracleRecomputeEnabled(): boolean {
 
 export function getOracleRecomputeEnqueuer(): OracleRecomputeEnqueuer | null {
   return enqueuer;
+}
+
+/** Worker wires this to the same durable control queue as oracle jobs. */
+export function registerGachaPriceSyncEnqueuer(
+  fn: GachaPriceSyncEnqueuer
+): void {
+  gachaPriceSyncEnqueuer = fn;
+}
+
+export function getGachaPriceSyncEnqueuer(): GachaPriceSyncEnqueuer | null {
+  return gachaPriceSyncEnqueuer;
 }

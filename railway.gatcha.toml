@@ -1,0 +1,34 @@
+# Magic Gatcha web service — set in Railway UI as custom config path: /railway.gatcha.toml
+# Or service variable: RAILWAY_DOCKERFILE_PATH=magic-gatcha/Dockerfile
+#
+# Create a new Railway service in the oracle project, link this repo, then:
+#   railway service link gatcha
+#   railway up --detach
+#
+# Required build variables (Settings → Build → Variables):
+#   GACHA_CONFIG=<tenant config PDA>
+#   NEXT_PUBLIC_GACHA_CONFIG=<same PDA>
+#
+# Required runtime variables (Settings → Variables):
+#   NEXT_PUBLIC_SOL_RPC_ENDPOINT=https://rpc.magicblock.app/mainnet-jungle
+#   SOL_COLLECTIONS_RPC_ENDPOINT=<Helius or DAS RPC with {apiKey}>
+#   NFT_DATA_API_KEY=<optional>
+#   NFT_CACHE_API_URL=https://das.magicblock.app
+#   NFT_CACHE_CLUSTER=mainnet
+#
+# Optional pre-launch:
+#   LANDING_PAGE_ONLY=true
+#
+# Privy (optional):
+#   NEXT_PUBLIC_PRIVY_APP_ID=
+#   NEXT_PUBLIC_PRIVY_CLIENT_ID=
+
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "magic-gatcha/Dockerfile"
+
+[deploy]
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 10
+healthcheckPath = "/"
+healthcheckTimeout = 120

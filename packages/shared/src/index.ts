@@ -25,6 +25,7 @@ export const SOURCES = [
   "mandarake_jp",
   "suruga_ya_jp",
   "ebay_com",
+  "rakuma_jp",
 ] as const;
 export type SourceId = (typeof SOURCES)[number];
 
@@ -36,6 +37,7 @@ export const SOURCE_LABELS: Record<SourceId, string> = {
   mandarake_jp: "Mandarake",
   suruga_ya_jp: "Suruga-ya",
   ebay_com: "eBay US",
+  rakuma_jp: "Rakuma JP",
 };
 
 export const CURRENCIES = ["JPY", "TWD", "USD"] as const;
@@ -155,6 +157,7 @@ export const SOURCE_MASK: Record<SourceId, number> = {
   mandarake_jp: 16,
   suruga_ya_jp: 32,
   ebay_com: 64,
+  rakuma_jp: 128,
 };
 
 export function maskFromSources(sources: SourceId[]): number {
@@ -331,9 +334,9 @@ export function productMarkConditions(skuType: SkuType): Condition[] {
 
 /**
  * Minimum sold comps before publishing a mark on asset/product pages.
- * Multi-comp floor: sparse single sales never become a confident published mark.
+ * One precision-routed live sold is enough to publish; quality gates live in the matcher.
  */
-export const DEFAULT_PUBLISHED_MIN_COMPS = 3;
+export const DEFAULT_PUBLISHED_MIN_COMPS = 1;
 
 /** Product oracle lookback — multi-month secondary market (plastic/metal need longer windows). */
 export const PRODUCT_ORACLE_WINDOW_DAYS = 180;

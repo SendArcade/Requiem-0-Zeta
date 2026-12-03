@@ -9,7 +9,9 @@ import type { Generation, ProductDTO, SourceId, SkuType } from "@beyoracle/share
 import {
   buildProductBackfillTargets,
   listPublishableProducts,
+  parseProductBackfillGenerations,
 } from "./product-backfill-query-plan.js";
+import { filterPublishableGaps, gapsOnlyFromEnv, parseGapMaxNComps } from "./product-backfill-gaps.js";
 import { recomputeProductOracleSnapshotsBatch } from "./persist.js";
 import { runSourceIngest } from "./source-ingest.js";
 import { listProductBackfillSources } from "./product-backfill.js";
@@ -91,24 +93,21 @@ export function listProductsForShard(
     priorityOnly?: boolean;
     maxProducts?: number;
     skuTypes?: SkuType[];
+    /** Pre-filtered catalog (e.g. gaps-only); skips publishable list when set. */
+    products?: ProductDTO[];
   }
 ): ProductDTO[] {
   const count = parseShardCount(shardCount);
   const id = parseShardId(shardId, count);
 
-  const generations =
-    opts?.generations ??
-    (process.env.PRODUCT_BACKFILL_GENERATIONS
-      ? (process.env.PRODUCT_BACKFILL_GENERATIONS.split(",")
-          .map((s) => s.trim())
-          .filter(Boolean) as Generation[])
-      : (["plastic", "metal", "burst", "x"] as Generation[]));
-
-  let products = listPublishableProducts({
-    generations,
-    priorityOnly: opts?.priorityOnly,
-    maxProducts: opts?.maxProducts,
-  });
+  let products =
+    opts?.products ??
+    listPublishableProducts({
+      generations:
+        opts?.generations ?? parseProductBackfillGenerations(),
+      priorityOnly: opts?.priorityOnly,
+      maxProducts: opts?.maxProducts,
+    });
 
   if (opts?.skuTypes?.length) {
     const allow = new Set(opts.skuTypes);
@@ -116,6 +115,46 @@ export function listProductsForShard(
   }
 
   return products.filter((p) => productShardIndex(p.id, count) === id);
+}
+
+export async function listPublishableProductsForBackfill(opts?: {
+  generations?: Generation[];
+  priorityOnly?: boolean;
+  maxProducts?: number;
+  gapsOnly?: boolean;
+  maxNComps?: number;
+}): Promise<ProductDTO[]> {
+  let products = listPublishableProducts({
+    generations: opts?.generations ?? parseProductBackfillGenerations(),
+    priorityOnly: opts?.priorityOnly,
+    maxProducts: opts?.maxProducts,
+  });
+  const gapsOnly = opts?.gapsOnly ?? gapsOnlyFromEnv();
+  if (gapsOnly) {
+    const maxN = opts?.maxNComps ?? parseGapMaxNComps(process.env.PRODUCT_BACKFILL_MAX_N_COMPS);
+    const filtered = await filterPublishableGaps(products, maxN);
+    products = filtered.products;
+  }
+  return products;
+}
+
+export async function listProductsForShardAsync(
+  shardId: number,
+  shardCount: number,
+  opts?: {
+    generations?: Generation[];
+    priorityOnly?: boolean;
+    maxProducts?: number;
+    skuTypes?: SkuType[];
+    gapsOnly?: boolean;
+    maxNComps?: number;
+  }
+): Promise<ProductDTO[]> {
+  const products = await listPublishableProductsForBackfill(opts);
+  return listProductsForShard(shardId, shardCount, {
+    ...opts,
+    products,
+  });
 }
 
 /** Queries for only this shard's products (avoids cross-shard query waste). */
@@ -128,13 +167,12 @@ export function buildShardQueryPlan(
     maxProducts?: number;
     maxQueries?: number;
     skuTypes?: SkuType[];
+    products?: ProductDTO[];
   }
 ): { products: ProductDTO[]; queries: string[] } {
   const products = listProductsForShard(shardId, shardCount, opts);
   const idSet = new Set(products.map((p) => p.id));
-  const gens =
-    opts?.generations ??
-    (["plastic", "metal", "burst", "x"] as Generation[]);
+  const gens = opts?.generations ?? parseProductBackfillGenerations();
   const targets = buildProductBackfillTargets({
     generations: gens,
     priorityOnly: opts?.priorityOnly,
@@ -160,13 +198,15 @@ export function buildShardQueryPlan(
 /** Assert shards form a partition of the product set (for tests + boot checks). */
 export function assertShardPartition(
   shardCount: number,
-  opts?: { generations?: Generation[]; priorityOnly?: boolean }
+  opts?: { generations?: Generation[]; priorityOnly?: boolean; products?: ProductDTO[] }
 ): { total: number; perShard: number[]; emptyShards: number } {
   const count = parseShardCount(shardCount);
-  const all = listPublishableProducts({
-    generations: opts?.generations ?? ["plastic", "metal", "burst", "x"],
-    priorityOnly: opts?.priorityOnly,
-  });
+  const all =
+    opts?.products ??
+    listPublishableProducts({
+      generations: opts?.generations ?? ["plastic", "metal", "burst", "x"],
+      priorityOnly: opts?.priorityOnly,
+    });
   const perShard = Array.from({ length: count }, () => 0);
   const seen = new Set<string>();
   for (const p of all) {
@@ -189,6 +229,19 @@ export function assertShardPartition(
   };
 }
 
+export async function assertShardPartitionAsync(
+  shardCount: number,
+  opts?: {
+    generations?: Generation[];
+    priorityOnly?: boolean;
+    gapsOnly?: boolean;
+    maxNComps?: number;
+  }
+): Promise<{ total: number; perShard: number[]; emptyShards: number }> {
+  const products = await listPublishableProductsForBackfill(opts);
+  return assertShardPartition(shardCount, { products });
+}
+
 /**
  * Run backfill for a single shard. Does NOT close the DB connection (worker-safe).
  * Precision-first: relies on match confidence routing + live-only product recompute.
@@ -198,6 +251,8 @@ export async function runProductBackfillShard(opts: {
   shardCount: number;
   generations?: Generation[];
   priorityOnly?: boolean;
+  gapsOnly?: boolean;
+  maxNComps?: number;
   maxProducts?: number;
   maxQueries?: number;
   queryBatchSize?: number;
@@ -212,12 +267,22 @@ export async function runProductBackfillShard(opts: {
     opts.maxQueries ?? (maxQueriesEnv > 0 ? maxQueriesEnv : undefined);
   const priorityOnly =
     opts.priorityOnly ?? process.env.PRODUCT_BACKFILL_PRIORITY_ONLY === "1";
+  const gapsOnly = opts.gapsOnly ?? gapsOnlyFromEnv();
+
+  const shardProducts = await listProductsForShardAsync(shardId, shardCount, {
+    generations: opts.generations,
+    priorityOnly,
+    maxProducts: opts.maxProducts,
+    gapsOnly,
+    maxNComps: opts.maxNComps,
+  });
 
   const { products, queries } = buildShardQueryPlan(shardId, shardCount, {
     generations: opts.generations,
     priorityOnly,
     maxProducts: opts.maxProducts,
     maxQueries: maxQueries && maxQueries > 0 ? maxQueries : undefined,
+    products: shardProducts,
   });
 
   const report: ProductBackfillShardReport = {
@@ -318,6 +383,8 @@ export function buildProductBackfillShardJobs(opts?: {
   shardCount?: number;
   generations?: Generation[];
   priorityOnly?: boolean;
+  gapsOnly?: boolean;
+  maxNComps?: number;
   maxQueriesPerShard?: number;
   /** Distinct run id so a new fleet pass can re-enqueue after a prior run finished. */
   runId?: string;
@@ -329,6 +396,8 @@ export function buildProductBackfillShardJobs(opts?: {
     shardCount: number;
     generations?: Generation[];
     priorityOnly?: boolean;
+    gapsOnly?: boolean;
+    maxNComps?: number;
     maxQueries?: number;
   };
 }> {
@@ -337,6 +406,7 @@ export function buildProductBackfillShardJobs(opts?: {
     opts?.runId?.trim() ||
     process.env.PRODUCT_BACKFILL_RUN_ID?.trim() ||
     "v1";
+  const gapsOnly = opts?.gapsOnly ?? gapsOnlyFromEnv();
   const jobs = [];
   for (let shardId = 0; shardId < shardCount; shardId++) {
     jobs.push({
@@ -347,6 +417,8 @@ export function buildProductBackfillShardJobs(opts?: {
         shardCount,
         generations: opts?.generations,
         priorityOnly: opts?.priorityOnly,
+        ...(gapsOnly ? { gapsOnly: true } : {}),
+        ...(opts?.maxNComps !== undefined ? { maxNComps: opts.maxNComps } : {}),
         maxQueries: opts?.maxQueriesPerShard,
       },
     });

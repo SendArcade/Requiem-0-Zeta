@@ -16,6 +16,7 @@ Patterns and inspiration borrowed for Beyoracle MVP.
 | Apify `kitebuilds/resale-sold-comps` | Mercari sold-comps search shape (fixture mode) | `packages/ingest/src/adapters/mercari-jp.ts` |
 | Yahoo Auctions closed search | `__NEXT_DATA__` JSON parse for sold comps | `packages/ingest/src/adapters/yahoo-auctions/client.ts` |
 | eBay sold search (free scrape) | `LH_Sold=1&LH_Complete=1` HTML parse — no Marketplace Insights API | `packages/ingest/src/adapters/ebay/client.ts` |
+| Rakuma / fril.jp soldout search | `transaction=soldout` item-box HTML + `data-rat-*` attrs (Apify japan-flea-market shape) | `packages/ingest/src/adapters/rakuma/client.ts` |
 
 ## Catalog seed data
 

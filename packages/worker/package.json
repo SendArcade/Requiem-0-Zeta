@@ -14,6 +14,7 @@
     "@beyoracle/catalog": "workspace:*",
     "@beyoracle/db": "workspace:*",
     "@beyoracle/events": "workspace:*",
+    "@beyoracle/gacha-operator": "workspace:*",
     "@beyoracle/ingest": "workspace:*",
     "@beyoracle/jobs": "workspace:*",
     "@beyoracle/oracle": "workspace:*",

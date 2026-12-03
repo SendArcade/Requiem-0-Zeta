@@ -1,0 +1,23 @@
+{
+  "sources": [
+    {
+      "sourceMint": "CCt1MHJ7cEYk2zDGc4T3nxokAEYah35mECMGgoU33t5C",
+      "updateAuthority": "mdaoxg4DVGptU4WSpzGyVpK3zqsgn7Qzx5XNgWTcEA2",
+      "name": "SMB #596",
+      "symbol": "SMB",
+      "uri": "https://arweave.net/w4RVczdWwyiWS8tXgDenLEL7iFDdu4bi2YVmGyQo_dE/596.json",
+      "sellerFeeBasisPoints": 0,
+      "creators": [
+        {
+          "address": "mdaoxg4DVGptU4WSpzGyVpK3zqsgn7Qzx5XNgWTcEA2",
+          "verified": true,
+          "share": 100
+        }
+      ],
+      "primarySaleHappened": true,
+      "isMutable": true,
+      "collection": null,
+      "uses": null
+    }
+  ]
+}

@@ -17,7 +17,8 @@ describe("buildProductBackfillQueryPlan", () => {
     expect(products.every((p) =>
       p.skuType === "starter" ||
       p.skuType === "complete_loose" ||
-      p.skuType === "complete_sealed"
+      p.skuType === "complete_sealed" ||
+      p.skuType === "sealed"
     )).toBe(true);
   });
 

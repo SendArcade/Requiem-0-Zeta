@@ -1,0 +1,35 @@
+[
+  {
+    "externalId": "850268336",
+    "partId": "x-ux-21-blade",
+    "title": "タカラトミー ベイブレードX UX-21 ヘルズネザーデッキセット",
+    "price": 8499,
+    "currency": "JPY",
+    "status": "sold",
+    "condition": "sealed",
+    "url": "https://item.fril.jp/c427b29a60488e8ad337cbb96b8afb0a",
+    "observedAt": "2026-08-20T12:00:00Z"
+  },
+  {
+    "externalId": "850237931",
+    "partId": "x-bx-01-blade",
+    "title": "レオンクロー0-80E ベイブレードX BEYBLADE X",
+    "price": 3980,
+    "currency": "JPY",
+    "status": "sold",
+    "condition": "used",
+    "url": "https://item.fril.jp/3beee7af827714afd62f40180ffb6d12",
+    "observedAt": "2026-08-18T09:30:00Z"
+  },
+  {
+    "externalId": "rakuma-1003",
+    "partId": "burst-b-34-layer",
+    "title": "ベイブレードバースト B-34 ウイニングヴァルキリー スターター",
+    "price": 2800,
+    "currency": "JPY",
+    "status": "sold",
+    "condition": "used",
+    "url": "https://item.fril.jp/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "observedAt": "2026-08-10T16:00:00Z"
+  }
+]
